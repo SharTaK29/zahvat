@@ -98,9 +98,18 @@ with zipfile.ZipFile(buf, "w") as z:
             return self.filename.encode("cp866"), self.flag_bits
     z.writestr(Cp866("Мой пак/Флаги/Франция.png"), png.getvalue())
 name = server.import_pack(buf, "Пак друзей.zip")
-assert name == "Пак друзей" and server.list_packs() == ["Пак друзей"], server.list_packs()
+assert name == "Мой пак" and server.list_packs() == ["Мой пак"], server.list_packs()  # named after its folder
 files = sorted(str(f.relative_to(server.PACKS)) for f in server.PACKS.rglob("*") if f.is_file())
-assert files == ["Пак друзей/Звери/Ёж.png", "Пак друзей/Флаги/Франция.png"], files
+assert files == ["Мой пак/Звери/Ёж.png", "Мой пак/Флаги/Франция.png"], files
+try:
+    server.import_pack(buf, "другое.zip", in_play="Мой пак")
+    raise AssertionError("replaced the pack in play")
+except server.GameError:
+    pass
+flat = io.BytesIO()
+with zipfile.ZipFile(flat, "w") as z:
+    z.writestr("Звери/Ёж.png", png.getvalue())
+assert server.import_pack(flat, "Пак друзей.zip") == "Пак друзей"  # no top folder: named after the file
 g = server.Game()
 g.load_pack(name)
 assert sorted(g.bank) == ["Звери", "Флаги"]

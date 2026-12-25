@@ -66,9 +66,10 @@ def pack_name(filename):
     return make_pack.safe_name(Path(str(filename)).stem)[:60] or "Новый пак"
 
 
-def import_pack(src, filename):
+def import_pack(src, filename, in_play=None):
     """Unpack a pack .zip (theme folders with pictures, optionally inside one top folder) into PACKS.
-    A pack with the same name is replaced. -> pack name."""
+    The pack is named after that top folder, else after the file. A pack with the same name is replaced,
+    except `in_play`, the pack of a running game. -> pack name."""
     name = pack_name(filename)
     try:
         zf = zipfile.ZipFile(src)
@@ -85,6 +86,9 @@ def import_pack(src, filename):
         tops = {parts[0] for parts, _ in files}
         if len(tops) == 1 and all(len(parts) >= 3 for parts, _ in files):
             files = [(parts[1:], info) for parts, info in files]  # zipped together with the pack's own folder
+            name = pack_name(tops.pop())  # its name survives renaming the file (download sites mangle names)
+        if name == in_play:
+            raise GameError(f"Пак «{name}» сейчас в игре — замените его после игры")
         files = [(parts, info) for parts, info in files if len(parts) >= 2]
         if not files:
             raise GameError("В архиве нет папок тем с картинками")
@@ -111,11 +115,10 @@ def add_pack(src, filename):
     with G.lock:
         if G.packjob:
             raise GameError("Пак уже добавляется")
-        if G.phase != "lobby" and pack_name(filename) == G.pack:
-            raise GameError(f"Пак «{G.pack}» сейчас в игре — замените его после игры")
         G.packjob, G.v = "Добавляю пак…", G.v + 1
+        in_play = G.pack if G.phase != "lobby" else None
     try:
-        name = import_pack(src, filename)
+        name = import_pack(src, filename, in_play)
     finally:
         with G.lock:
             G.packjob, G.v = "", G.v + 1
