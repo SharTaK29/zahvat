@@ -1,0 +1,23 @@
+# Build output and local tooling
+__pycache__/
+*.pyc
+.venv/
+.briefcase/
+mobile/build/
+mobile/logs/
+mobile/seed_packs/
+app/build/
+app/dist/
+*.spec
+*.apk
+
+# Packs live in the separate zahvat-packs repository (lists) and its Releases (.zip)
+app/packs/*
+!app/packs/Пример/
+pack_zips/
+pack_lists/
+zahvat-packs/
+
+# Legacy Tk version and the original image pack
+THE_FLOOR_TEST_PACK/
+Архив WinRAR (3)/

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F1A">
+<title>ЗАХВАТ</title>
+<style>
+  :root { --bg:#0B0F1A; --panel:#151C2C; --panel2:#1F2940; --line:#2A3654; --text:#F5F7FB; --muted:#9AA6BD;
+          --accent:#FFD15C; --good:#22B07D; --bad:#E2485C; --r:16px; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font:16px/1.35 "Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif; -webkit-tap-highlight-color:transparent; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  button { border:0; border-radius:12px; padding:12px 16px; font-weight:700; background:var(--panel2); cursor:pointer;
+    touch-action:manipulation; }
+  button:active { transform:scale(.98); }
+  button:disabled { opacity:.4; cursor:default; transform:none; }
+  .primary { background:var(--accent); color:#17120A; }
+  .good { background:var(--good); color:#fff; } .bad { background:var(--bad); color:#fff; }
+  input, select, textarea { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:11px 12px; width:100%; }
+  textarea { min-height:140px; resize:vertical; }
+  #app { min-height:100%; display:flex; flex-direction:column; }
+  .wrap { width:100%; max-width:560px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .row { display:flex; gap:8px; align-items:center; } .row > * { flex:1; }
+  .muted { color:var(--muted); } .small { font-size:13px; }
+  h1 { margin:0; font-size:28px; letter-spacing:.04em; } h2 { margin:0; font-size:18px; }
+  .logo { font-weight:900; letter-spacing:.12em; }
+  .logo b { color:var(--accent); }
+  .dot { width:12px; height:12px; border-radius:50%; display:inline-block; flex:none; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { display:inline-flex; align-items:center; gap:7px; background:var(--panel2); border-radius:999px; padding:6px 12px; font-weight:700; }
+  .chip.turn { outline:2px solid var(--accent); }
+  .chip.out { opacity:.35; text-decoration:line-through; }
+  .chip .x { padding:0 0 0 4px; background:none; color:var(--muted); }
+  .big { font-size:clamp(22px,4vw,40px); font-weight:800; }
+  .banner { background:var(--accent); color:#17120A; font-weight:800; text-align:center; padding:10px 14px; border-radius:12px; }
+
+  /* board */
+  .board { display:grid; gap:0; border-radius:14px; overflow:hidden; width:100%; margin:0 auto;
+    background:#0B0F1A; border:3px solid #0B0F1A; }
+  .cell { position:relative; container-type:size; display:flex; align-items:center; justify-content:center;
+    text-align:center; color:#101010; font-weight:800; transition:background .3s; }
+  .cell.click { cursor:pointer; }
+  .cell span { font-size:clamp(7px,15cqmin,22px); line-height:1.1; padding:2px; overflow-wrap:anywhere; position:relative; z-index:1; }
+  .cell.src::after, .cell.dst::after { content:""; position:absolute; inset:0; pointer-events:none; }
+  .cell.src::after { background:rgba(255,255,255,.45); }
+  .cell.dst::after { background:repeating-linear-gradient(45deg,rgba(0,0,0,.35) 0 8px,transparent 8px 16px); animation:pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity:.35; } }
+
+  /* duel */
+  .timers { display:flex; gap:10px; }
+  .timer { flex:1; background:var(--panel); border:2px solid var(--line); border-radius:var(--r); padding:8px 12px; text-align:center; }
+  .timer.on { border-color:var(--accent); box-shadow:0 0 0 3px rgba(255,209,92,.25); }
+  .timer .n { font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .timer .t { font-size:clamp(28px,5vw,64px); font-weight:900; font-variant-numeric:tabular-nums; }
+  .stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; border-radius:var(--r); transition:background .2s; }
+  .stage img { width:100%; height:100%; object-fit:contain; display:block; }
+  .answer { font-size:28px; font-weight:900; color:var(--accent); text-align:center; overflow-wrap:anywhere; }
+  .judge { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .judge button { padding:26px 10px; font-size:22px; }
+
+  /* big screen */
+  .screen { height:100vh; padding:18px 24px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
+  .screen .top { display:flex; align-items:center; gap:16px; }
+  .screen .boardbox { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  .lobby { flex:1; display:grid; grid-template-columns:minmax(260px,420px) 1fr; gap:32px; align-items:center; }
+  .qr { background:#fff; border-radius:20px; padding:10px; width:100%; aspect-ratio:1; display:block; }
+  .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#2B344D; border:1px solid var(--line);
+    padding:12px 18px; border-radius:12px; z-index:9; max-width:90vw; box-shadow:0 10px 30px rgba(0,0,0,.4); }
+  .offline { position:fixed; top:8px; right:8px; background:var(--bad); padding:6px 10px; border-radius:8px; font-size:13px; z-index:9; }
+  .corner { position:fixed; right:14px; bottom:14px; display:flex; gap:8px; opacity:.5; }
+  .corner:hover { opacity:1; }
+  details summary { cursor:pointer; font-weight:700; }
+  input[type=checkbox] { width:auto; accent-color:var(--accent); }
+  .themes { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:6px; margin-top:8px; }
+  .themes label { overflow-wrap:anywhere; display:flex; gap:8px; align-items:center; background:var(--panel2); border-radius:10px; padding:8px 10px; font-size:14px; }
+  .warn { color:#FF8A96; font-weight:700; }
+  .result td { padding:5px 8px; white-space:nowrap; } .result { border-collapse:collapse; margin:0 auto; font-size:clamp(13px,2vw,22px); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const ROLE = location.pathname.startsWith('/host') ? 'host' : location.pathname.startsWith('/screen') ? 'screen' : 'player';
+const K = new URLSearchParams(location.search).get('k') || '';
+let myId = localStorage.getItem('zahvat-id') || '';
+let S = null, lastV = -1, recvAt = 0, lastSound = null, showHostQr = false;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.append(t); setTimeout(() => t.remove(), 3500);
+}
+async function api(action, extra = {}) {
+  const r = await fetch('/api', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({action, k:K, id:myId, ...extra})});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(j.error || 'Ошибка'); throw new Error(j.error); }
+  refresh();
+  return j;
+}
+function addPack() {
+  if (S.picker && location.hostname === 'localhost') return api('pickpack');  // Android app: its WebView has no file dialog
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.zip,application/zip';
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    toast(`Загружаю «${f.name}»…`);
+    const r = await fetch(`/api/upload?k=${encodeURIComponent(K)}&name=${encodeURIComponent(f.name)}`, {method:'POST', body:f});
+    const j = await r.json().catch(() => ({}));
+    toast(r.ok ? `Пак «${j.name}» добавлен` : (j.error || 'Не удалось добавить пак'));
+    refresh();
+  };
+  inp.click();
+}
+let reqSeq = 0, gotSeq = 0;
+async function refresh() {
+  const seq = ++reqSeq;
+  try {
+    const r = await fetch(`/api/state?role=${ROLE}&id=${encodeURIComponent(myId)}&k=${encodeURIComponent(K)}`);
+    const s = await r.json();
+    if (seq < gotSeq) return;  // a slower, older answer must not overwrite a newer one
+    gotSeq = seq; S = s; recvAt = performance.now();
+    $('.offline')?.remove();
+    if (S.v + ':' + S.me !== lastV) { lastV = S.v + ':' + S.me; render(); }
+  } catch {
+    if (!$('.offline')) document.body.insertAdjacentHTML('beforeend', '<div class="offline">Нет связи с игрой…</div>');
+  }
+}
+setInterval(refresh, 300); refresh();
+
+// ---------- helpers ----------
+const P = i => S.players[i];
+const name = i => `<span class="dot" style="background:${P(i).color}"></span> ${esc(P(i).name)}`;
+function timeOf(i) {
+  const d = S.duel; let t = P(i).time;
+  if (d && d.running && d.ans === i) t -= (performance.now() - recvAt) / 1000;
+  return Math.max(0, t);
+}
+const fmt = t => t.toFixed(1);
+const sec = x => String(x).replace('.', ',');
+const setting = (key, value) => api('settings', {[key]: value});
+function tickTimers() {
+  requestAnimationFrame(tickTimers);  // schedule first: a stale page (e.g. the server restarted) must not stop the clock
+  if (S) document.querySelectorAll('[data-timer]').forEach(el => { if (P(+el.dataset.timer)) el.textContent = fmt(timeOf(+el.dataset.timer)); });
+}
+requestAnimationFrame(tickTimers);
+
+function chips(kick) {
+  return `<div class="chips">${S.players.map((p, i) => `<span class="chip ${S.phase !== 'lobby' && i === S.turn ? 'turn' : ''}
+    ${S.phase !== 'lobby' && !p.cells ? 'out' : ''}">${name(i)}${S.phase !== 'lobby' ? ` <span class="muted">${p.cells}</span>` : ''}
+    ${kick ? `<button class="x" onclick="api('kick',{idx:${i}})">✕</button>` : ''}</span>`).join('')}</div>`;
+}
+
+function board(clickable, maxW, maxH) {
+  const {w, h, cells} = S, src = new Set(S.src), dst = new Set(S.dst);
+  const key = i => cells[i].o + ':' + cells[i].t;
+  const groups = {};
+  cells.forEach((c, i) => (groups[key(i)] ||= []).push(i));
+  const labelAt = {};
+  for (const g of Object.values(groups)) {  // label sits on the cell nearest to the territory's center
+    const cr = g.reduce((s, i) => s + Math.floor(i / w), 0) / g.length, cc = g.reduce((s, i) => s + i % w, 0) / g.length;
+    const best = g.reduce((b, i) => (Math.floor(i / w) - cr) ** 2 + (i % w - cc) ** 2 < (Math.floor(b / w) - cr) ** 2 + (b % w - cc) ** 2 ? i : b);
+    labelAt[best] = g.length;
+  }
+  const edge = (i, j) => j < 0 || key(i) !== key(j) ? '3px solid #0B0F1A' : '0';
+  const html = cells.map((c, i) => {
+    const r = Math.floor(i / w), col = i % w;
+    const b = [edge(i, r > 0 ? i - w : -1), edge(i, col < w - 1 ? i + 1 : -1), edge(i, r < h - 1 ? i + w : -1), edge(i, col > 0 ? i - 1 : -1)];
+    return `<div class="cell ${clickable ? 'click' : ''} ${src.has(i) ? 'src' : ''} ${dst.has(i) ? 'dst' : ''}"
+      style="background:${P(c.o).color};border-top:${b[0]};border-right:${b[1]};border-bottom:${b[2]};border-left:${b[3]}"
+      ${clickable ? `onclick="api('select',{cell:${i}})"` : ''}>${i in labelAt ? `<span>${esc(c.c)}${labelAt[i] > 1 ? ` ·${labelAt[i]}` : ''}</span>` : ''}</div>`;
+  }).join('');
+  // Size the grid so cells stay square-ish and the whole rectangle fits.
+  return `<div class="board" style="grid-template-columns:repeat(${w},1fr);grid-template-rows:repeat(${h},1fr);
+    aspect-ratio:${w}/${h};width:min(100%, calc(${maxH} * ${w / h}));max-width:${maxW}">${html}</div>`;
+}
+
+function duelTimers() {
+  const d = S.duel;
+  return `<div class="timers">${[d.a, d.d].map((p, k) => `<div class="timer ${d.ans === p ? 'on' : ''}">
+    <div class="n">${k ? '🛡 ' : '⚔ '}${name(p)}</div><div class="t" data-timer="${p}">${fmt(timeOf(p))}</div></div>`).join('')}</div>`;
+}
+
+// Fetch images as blobs: the backdrop color comes in a header, and the next picture is preloaded.
+const imgCache = {};
+function loadImg(n) {
+  return imgCache[n] ||= fetch('/img/' + n).then(async r => r.ok
+    ? {bg: r.headers.get('X-Bg'), url: URL.createObjectURL(await r.blob())}
+    : {bg: '#080808', err: (await r.json()).error});
+}
+async function showImg() {
+  const d = S.duel, el = $('#stage');
+  if (!d || !el) return;
+  const n = d.img, im = await loadImg(n);
+  if (S.duel?.img !== n) return;
+  el.style.background = im.bg;
+  el.innerHTML = im.err ? `<div class="big">${esc(im.err)}</div>` : `<img src="${im.url}" alt="">`;
+  if (d.next != null) loadImg(d.next);
+}
+
+function resultBlock() {
+  const r = S.result;
+  return `<div style="text-align:center"><div class="muted">${esc(r.reason)}</div>
+    <div class="big" style="margin:10px 0">🏆 ${name(r.winner)}</div>
+    <div class="muted">Тема вопросов: <b>${esc(r.cat)}</b> · территория «${esc(r.land)}» · ${r.size} кл.</div></div>
+    <table class="result">${r.rows.map(x => `<tr><td>${name(x.p)}</td><td>${fmt(x.time)} с</td>
+      <td>${x.correct}/${x.answered} верно</td><td class="muted">бонус +${x.bonus} с</td></tr>`).join('')}</table>`;
+}
+
+function playSound() {
+  if (ROLE !== 'screen' || !S.sound) return;
+  const [n, kind] = S.sound;
+  if (lastSound !== null && n !== lastSound) {
+    try {
+      const ctx = window.actx ||= new AudioContext();
+      (kind === 'ok' ? [523, 659] : [330, 262]).forEach((f, k) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + k * .09;
+        o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.15, t + .015);
+        g.gain.exponentialRampToValueAtTime(.0001, t + .12); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .13);
+      });
+    } catch {}
+  }
+  lastSound = n;
+}
+addEventListener('pointerdown', () => window.actx?.resume(), {once: false});
+
+// Keep what the host is typing when the page re-renders.
+function render() {
+  const keep = {}, focused = document.activeElement?.id;
+  document.querySelectorAll('#app [id]').forEach(el => {
+    if ('value' in el && (!el.dataset.server || el.id === focused)) keep[el.id] = el.value;  // server owns the rest
+  });
+  const opened = [...document.querySelectorAll('#app details[open]')].map(d => d.id);
+  $('#app').innerHTML = ({screen: screenView, host: hostView, player: playerView})[ROLE]();
+  for (const [id, v] of Object.entries(keep)) { const el = document.getElementById(id); if (el && 'value' in el && el.tagName !== 'SELECT') el.value = v; }
+  opened.forEach(id => document.getElementById(id)?.setAttribute('open', ''));
+  if (focused) document.getElementById(focused)?.focus();
+  showImg(); playSound();
+}
+
+// ---------- big screen ----------
+function screenView() {
+  const top = `<div class="top"><div class="logo big">ЗАХ<b>ВАТ</b></div><div style="flex:1"></div>`;
+  const corner = `<div class="corner">${K && S.phase === 'lobby' ? `<button onclick="showHostQr=!showHostQr;render()">QR ведущего</button>` : ''}
+    <button onclick="document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()">⛶</button></div>`;
+  if (S.phase === 'lobby') return `<div class="screen">${top}</div><div class="lobby">
+      <div><img class="qr" src="/qr/${showHostQr ? 'host?k=' + encodeURIComponent(K) : 'player'}" alt="QR">
+        <div class="big" style="text-align:center;margin-top:12px">${showHostQr ? 'Пульт ведущего' : 'Сканируйте, чтобы играть'}</div>
+        <div class="muted" style="text-align:center">Телефоны — в той же Wi-Fi сети</div></div>
+      <div class="card"><h2>Игроки: ${S.players.length}</h2>${S.players.length ? chips() : '<div class="muted">Пока никого…</div>'}
+        <div class="muted">Пак: <b>${esc(S.pack || 'не выбран')}</b></div></div></div>${corner}</div>`;
+  if (S.phase === 'duel') {
+    const d = S.duel;
+    return `<div class="screen">${duelTimers()}<div class="banner" style="font-size:22px">ТЕМА: ${esc(d.cat)} · отвечает ${esc(P(d.ans).name)}${d.running ? '' : ' · ПАУЗА'}</div>
+      <div class="stage" id="stage"></div>${corner}</div>`;
+  }
+  if (S.phase === 'result' || S.phase === 'over') return `<div class="screen">${top}</div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px">
+    ${S.phase === 'over' ? `<div style="text-align:center"><div class="muted big">Игра окончена</div><div class="big" style="font-size:64px">👑 ${name(S.result.winner)}</div></div>` : resultBlock()}
+    </div>${corner}</div>`;
+  const sel = S.src.length ? `<div class="banner">${esc(P(S.turn).name)} атакует${S.dst.length
+      ? ` ${esc(P(S.cells[S.dst[0]].o).name)} · тема «${esc(S.cells[S.dst[0]].c)}» · ждём старта` : '…'}</div>` : '';
+  return `<div class="screen">${top}<div class="chip turn" style="font-size:20px">Ход: ${name(S.turn)}</div></div>
+    ${chips()}${sel}<div class="boardbox">${board(false, '100%', 'calc(100vh - 220px)')}</div>${corner}</div>`;
+}
+
+// ---------- host remote ----------
+function hostView() {
+  const head = `<div class="row"><div class="logo"><b>ПУЛЬТ</b> ВЕДУЩЕГО</div>
+    ${S.phase !== 'lobby' ? `<button style="flex:none" onclick="this.dataset.sure ? api('newgame') : (this.dataset.sure = 1, this.textContent = 'Точно в лобби?')">Лобби</button>` : ''}</div>`;
+  if (S.phase === 'lobby') {
+    const n = S.players.length;
+    return `<div class="wrap">${head}
+      ${S.notice ? `<div class="card small">${esc(S.notice)}</div>` : ''}
+      <details class="card" id="d-qr"><summary>QR для игроков (если нет большого экрана)</summary>
+        <img class="qr" src="/qr/player" alt="QR" style="max-width:280px;margin:8px auto 0">
+        <div class="muted small" style="text-align:center">${esc(S.player_url)} · все в одной Wi-Fi или в точке доступа этого телефона</div></details>
+      <div class="card"><h2>Пак</h2>
+        <select onchange="api('pack',{name:this.value})">${S.packs.map(p => `<option ${p === S.pack ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+        <button style="margin-top:8px;width:100%" onclick="addPack()" ${S.packjob ? 'disabled' : ''}>＋ Добавить пак из файла (.zip)</button>
+        ${S.packjob ? `<div class="muted small" style="margin-top:6px">⏳ ${esc(S.packjob)}</div>` : ''}
+        <details id="d-pack"><summary>Создать пак из списка (картинки из Википедии)</summary>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <input id="pk-name" placeholder="Название пака">
+          <textarea id="pk-text" placeholder="# Животные&#10;Дикобраз&#10;Капибара&#10;# Флаги&#10;Франция | Флаг Франции"></textarea>
+          <button onclick="api('makepack',{name:$('#pk-name').value,text:$('#pk-text').value})" ${S.packjob ? 'disabled' : ''}>Скачать картинки</button>
+          </div></details></div>
+      <div class="card"><h2>Поле</h2>
+        <div class="row"><label>Ширина<input id="bw" data-server="1" type="number" min="1" max="${S.max_side}" value="${S.w}"
+            onchange="setting('w', this.value)"></label>
+        <span style="flex:none;padding-top:20px">×</span>
+        <label>Высота<input id="bh" data-server="1" type="number" min="1" max="${S.max_side}" value="${S.h}"
+            onchange="setting('h', this.value)"></label></div>
+        ${S.problem ? `<div class="warn small">${esc(S.problem)}</div>`
+          : `<div class="muted small">${S.w * S.h} клеток · по ${S.w * S.h / n} каждому игроку · подстраивается, когда игроки заходят</div>`}
+        <details id="d-themes"><summary>Темы: ${S.picked.length ? `выбраны вручную (${S.picked.length})` : `случайные из ${S.themes.length}`}</summary>
+          <div class="muted small" style="margin-top:6px">Отметьте темы для игры — нужно не меньше, чем клеток (${S.w * S.h}).
+            Если отмечено больше, лишние отсеются случайно.</div>
+          <div class="themes">${S.themes.map(t => `<label><input type="checkbox" class="th" value="${esc(t)}" ${S.picked.includes(t) ? 'checked' : ''}
+            onchange="setting('themes', [...document.querySelectorAll('.th:checked')].map(c => c.value))">${esc(t)}</label>`).join('')}</div>
+          <button style="margin-top:8px;width:100%" onclick="setting('themes', [])" ${S.picked.length ? '' : 'disabled'}>Случайные из всех</button></details></div>
+      <div class="card"><h2>Время</h2>
+        <div class="row"><label>Верно, +с<input id="tb" data-server="1" type="number" min="0" max="30" step="0.5" value="${S.bonus}"
+            onchange="setting('bonus', this.value)"></label>
+        <label>Неверно / пропуск, −с<input id="tp" data-server="1" type="number" min="0" max="60" step="0.5" value="${S.penalty}"
+            onchange="setting('penalty', this.value)"></label></div></div>
+      <div class="card"><h2>Игроки (${n})</h2>${chips(true)}
+        <div class="row"><input id="add-name" placeholder="Игрок без телефона"><button style="flex:none" onclick="api('add',{name:$('#add-name').value}).then(()=>$('#add-name').value='')">+</button></div></div>
+      <button class="primary" style="padding:18px" onclick="api('start')" ${S.problem ? 'disabled' : ''}>НАЧАТЬ ИГРУ</button></div>`;
+  }
+  if (S.phase === 'duel') {
+    const d = S.duel;
+    return `<div class="wrap">${head}${duelTimers()}
+      <div class="stage" id="stage" style="flex:none;height:34vh"></div>
+      <div class="card"><div class="muted small">Тема: ${esc(d.cat)} · осталось картинок: ${d.left} · отвечает ${name(d.ans)}</div>
+        <div class="answer">${esc(d.answer)}</div></div>
+      <div class="judge"><button class="good" onclick="api('correct')" ${d.running ? '' : 'disabled'}>✓ Верно<div class="small">+${sec(S.bonus)} с, ход сопернику</div></button>
+        <button class="bad" onclick="api('wrong')" ${d.running ? '' : 'disabled'}>✕ Неверно / пропуск<div class="small">−${sec(S.penalty)} с, новая картинка</div></button></div>
+      <button onclick="api('${d.running ? 'pause' : 'resume'}')">${d.running ? 'Ⅱ Пауза' : '▶ Продолжить'}</button></div>`;
+  }
+  if (S.phase === 'result') return `<div class="wrap">${head}<div class="card">${resultBlock()}</div>
+    <button class="primary" style="padding:18px" onclick="api('next')">${S.result.over ? 'К финалу' : 'Дальше'}</button></div>`;
+  if (S.phase === 'over') return `<div class="wrap">${head}<div class="card" style="text-align:center"><div class="muted">Победитель</div><div class="big">👑 ${name(S.result.winner)}</div></div>
+    <button class="primary" style="padding:18px" onclick="api('newgame')">Новая игра</button></div>`;
+  return `<div class="wrap">${head}<div class="chip turn">Ход: ${name(S.turn)}</div>
+    <div class="muted small">Игрок выбирает на своём телефоне — или нажмите за него: своя территория, затем соседняя чужая.</div>
+    ${board(true, '100%', '60vh')}
+    <button class="primary" style="padding:18px" onclick="api('duel')" ${S.dst.length ? '' : 'disabled'}>▶ СТАРТ ДУЭЛИ</button>${chips()}</div>`;
+}
+
+// ---------- player phone ----------
+async function join() {
+  const r = await api('join', {name: $('#my-name').value});
+  myId = r.id; localStorage.setItem('zahvat-id', myId); lastV = -1; refresh();
+}
+function playerView() {
+  const head = `<div class="logo big">ЗАХ<b>ВАТ</b></div>`;
+  if (S.me == null) {
+    if (S.phase !== 'lobby') return `<div class="wrap">${head}<div class="card">Игра уже идёт. Можно вернуться под своим именем:
+      <input id="my-name" placeholder="Ваше имя"><button class="primary" onclick="join()">Вернуться</button></div>
+      ${S.cells.length ? board(false, '100%', '60vh') : ''}</div>`;
+    return `<div class="wrap">${head}<div class="card"><h2>Как вас зовут?</h2>
+      <input id="my-name" maxlength="20" placeholder="Имя" onkeydown="event.key==='Enter'&&join()">
+      <button class="primary" onclick="join()">Войти в игру</button></div>${S.players.length ? chips() : ''}</div>`;
+  }
+  const me = S.me, meChip = `<div class="chip" style="font-size:18px">${name(me)}${S.phase !== 'lobby' ? ` · ${P(me).cells} кл.` : ''}</div>`;
+  if (S.phase === 'lobby') return `<div class="wrap">${head}${meChip}<div class="card">Вы в игре! Ждём, пока ведущий начнёт.</div>${chips()}</div>`;
+  if (S.phase === 'duel') {
+    const d = S.duel, mine = d.a === me || d.d === me;
+    return `<div class="wrap">${head}${duelTimers()}
+      <div class="banner">${mine ? (d.ans === me ? '🎤 ВАШ ОТВЕТ!' : 'Отвечает соперник') : `Тема: ${esc(d.cat)}`}${d.running ? '' : ' · пауза'}</div>
+      <div class="stage" id="stage" style="flex:none;height:45vh"></div></div>`;
+  }
+  if (S.phase === 'result' || S.phase === 'over') return `<div class="wrap">${head}<div class="card">${S.phase === 'over'
+      ? `<div style="text-align:center"><div class="muted">Игра окончена</div><div class="big">👑 ${name(S.result.winner)}</div></div>` : resultBlock()}</div>
+    ${board(false, '100%', '50vh')}</div>`;
+  const myTurn = S.turn === me;
+  return `<div class="wrap">${head}${meChip}
+    <div class="${myTurn ? 'banner' : 'card'}">${myTurn ? (S.dst.length ? 'Цель выбрана — ждём старта ведущего' : S.src.length
+      ? 'Теперь нажмите соседнюю клетку соперника' : 'Ваш ход! Нажмите свою территорию') : `Ходит ${name(S.turn)}`}</div>
+    ${board(myTurn, '100%', '62vh')}${chips()}</div>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+[tool.briefcase]
+project_name = "Zahvat"
+bundle = "local.partygame"
+version = "0.1.0"
+authors = [{name = "Party Game"}]
+license = "LicenseRef-Proprietary"
+
+[tool.briefcase.app.zahvat]
+formal_name = "Захват"
+description = "Викторина на захват территорий: телефон ведущего — сервер, друзья заходят по QR"
+# The game itself is shared with the PC version in ../app; seed_packs is built by prepare_packs.py.
+sources = ["src/zahvat", "../app/server.py", "../app/make_pack.py", "../app/web", "seed_packs"]
+requires = ["pillow", "segno"]
+
+[tool.briefcase.app.zahvat.android]
+requires = ["toga-android~=0.5"]
+build_gradle_dependencies = [
+    "com.google.android.material:material:1.12.0",
+    "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0",
+]
+android_abis = ["arm64-v8a", "x86_64"]
